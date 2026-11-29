@@ -1,0 +1,11 @@
+{
+  "name": "mobil-murah-indonesia",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "360": "node server/360dialog-webhook.js",
+    "start": "npx --yes serve -l 8080 .",
+    "wa": "node server/whatsapp-webhook.js",
+    "autopilot": "node server/360dialog-webhook.js"
+  }
+}

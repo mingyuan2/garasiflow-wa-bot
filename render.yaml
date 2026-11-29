@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: garasiflow-wa-bot
+    runtime: node
+    plan: free
+    buildCommand: echo "no build"
+    startCommand: node server/360dialog-webhook.js
+    envVars:
+      - key: D360_API_KEY
+        sync: false
+      - key: AUTO_REGISTER_WEBHOOK
+        value: "true"
+      - key: WA_VERIFY_TOKEN
+        value: garasiflow_verify

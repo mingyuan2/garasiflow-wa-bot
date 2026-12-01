@@ -1,0 +1,18 @@
+{
+  "name": "raja-foodtray-invoice",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Invoice Raja Foodtray dengan kirim otomatis lewat WhatsApp (hanya kirim, tanpa balas otomatis)",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.15.0",
+    "@whiskeysockets/baileys": "^6.7.24",
+    "qrcode": "^1.5.4"
+  }
+}

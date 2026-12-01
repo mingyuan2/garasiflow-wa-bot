@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Invoice Raja Foodtray</title>
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+/* Layout: satu kolom sempit berurutan mengikuti alur kerja: surat jalan, harga, rekening, kirim. Tiga tab di atas. */
+:root{
+  --bg:#e9edf3; --paper:#fbfcfe; --ink:#1b2a4e; --muted:#5d6a86; --line:#b9c3d6; --accent:#1d3fa6; --accent-fg:#ffffff; --field:#eef2f9;
+  --ok:#1b7a43; --warn:#8a5a00; --warn-bg:#fff3d6; --danger:#b3261e;
+  --display:"Space Grotesk",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f1420; --paper:#171e2e; --ink:#e3e9f7; --muted:#9aa6c2; --line:#34405a; --accent:#8fa8ff; --accent-fg:#0f1420; --field:#1f283c;
+  --ok:#6fd79a; --warn:#ffd27a; --warn-bg:#3a2e12; --danger:#ff8a80; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1420; --paper:#171e2e; --ink:#e3e9f7; --muted:#9aa6c2; --line:#34405a; --accent:#8fa8ff; --accent-fg:#0f1420; --field:#1f283c;
+  --ok:#6fd79a; --warn:#ffd27a; --warn-bg:#3a2e12; --danger:#ff8a80; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+img{max-width:100%}
+body{margin:0}
+#gate{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}
+#gate form{background:var(--paper);border:1px solid var(--line);padding:22px;display:flex;flex-direction:column;gap:10px;width:100%;max-width:340px}
+#waQr{width:240px;height:240px;background:#fff;padding:6px}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45;
+  padding-block:18px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:780px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.top{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;justify-content:space-between}
+.brand{font:700 24px/1.05 var(--display);color:var(--accent);letter-spacing:.02em}
+.tag{font:500 11px var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+button,.btn{font:600 14px var(--body);border-radius:6px;border:1px solid var(--accent);background:transparent;color:var(--accent);padding:9px 14px;cursor:pointer;text-decoration:none;display:inline-block}
+button.primary,.btn.primary{background:var(--accent);color:var(--accent-fg)}
+button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg)}
+button:disabled{opacity:.5;cursor:default}
+button.small{padding:5px 10px;font-size:13px}
+button.danger{border-color:var(--danger);color:var(--danger)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+section.card{background:var(--paper);border:1px solid var(--line);padding:18px;display:flex;flex-direction:column;gap:12px}
+h2{font:700 16px var(--display);margin:0;display:flex;gap:8px;align-items:baseline}
+h2 .step{font:700 13px var(--display);color:var(--accent-fg);background:var(--accent);border-radius:50%;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+label,.lbl{font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);display:block}
+input,textarea,select{font:inherit;color:var(--ink);background:var(--field);border:1px solid transparent;border-bottom-color:var(--line);border-radius:3px;padding:7px 8px;width:100%;min-width:0}
+input[type=file]{padding:6px;background:transparent;border:1px dashed var(--line)}
+textarea{resize:vertical;min-height:70px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.grid>div{min-width:0;display:flex;flex-direction:column;gap:4px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.hint{color:var(--muted);font-size:13px}
+.note{font-size:13px;padding:8px 10px;border-left:3px solid var(--line);background:var(--field)}
+.note.warn{border-color:var(--warn);background:var(--warn-bg);color:var(--warn)}
+.note.ok{border-color:var(--ok);color:var(--ok)}
+.note.err{border-color:var(--danger);color:var(--danger)}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+#tItems{min-width:600px} #tHist{min-width:640px}
+th{font:500 11px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--accent-fg);background:var(--accent);padding:8px;text-align:left}
+td{border:1px solid var(--line);padding:4px}
+#tHist td{padding:7px 8px;vertical-align:top}
+th.n,td.n{text-align:right} td.n input{text-align:right}
+td.jml{padding:4px 10px;white-space:nowrap;font-weight:600}
+td.x{border:none;text-align:center;width:38px}
+td.x button{border:none;color:var(--danger);padding:4px 8px;font-size:18px;line-height:1}
+.c-qty{width:76px}.c-sat{width:80px}.c-hrg{width:120px}.c-jml{width:125px}
+.totalbar{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-end}
+.totalbar>div{min-width:0}
+.grand{font:700 22px var(--display);color:var(--accent);font-variant-numeric:tabular-nums}
+.terbilang{font-style:italic;text-transform:capitalize;color:var(--muted);font-size:13px;max-width:46ch}
+.rek{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.rek label{letter-spacing:0;text-transform:none;font-size:14px;color:var(--ink);border:1px solid var(--line);padding:10px;display:flex;flex-direction:column;gap:8px;cursor:pointer;min-width:0}
+.rek label:has(input:checked){border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.rek label span{display:flex;gap:8px;align-items:center;font-weight:600}
+.rek input{width:auto}
+.rek img,.prev{max-width:100%;max-height:150px;object-fit:contain;align-self:flex-start;background:#fff}
+.pill{display:inline-block;font:600 11px var(--body);letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.pill.ok{border-color:var(--ok);color:var(--ok)} .pill.warn{border-color:var(--warn);color:var(--warn)}
+.empty{padding:26px 10px;text-align:center;color:var(--muted)}
+.steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+
+.wrap>*{min-width:0;max-width:100%}
+.wrap{width:100%}
+.nota{background:var(--paper);border:1px solid var(--line);padding:18px;display:flex;flex-direction:column;gap:14px;box-shadow:0 1px 0 var(--line)}
+.nhead{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:flex-start;border-bottom:3px double var(--accent);padding-bottom:12px}
+.nhead>div{min-width:0}
+.nbrand{flex:1 1 200px}
+.nmeta{flex:1 1 260px;display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center}
+.nno{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.nno>div{min-width:0;display:flex;flex-direction:column;gap:4px}
+.nota table td input{background:transparent;border-color:transparent}
+.nota table td input:focus{background:var(--field)}
+.ttd{display:flex;justify-content:space-between;gap:16px;text-align:center;padding-top:8px}
+.ttd div{flex:0 1 200px;padding-bottom:44px;border-bottom:1px solid var(--ink);font-size:14px}
+</style>
+</head>
+<body>
+<div id="gate" hidden><form id="gateForm"><div class="brand">RAJA FOODTRAY</div><label for="gatePin">PIN</label><input id="gatePin" type="password" autocomplete="current-password"><button class="primary" type="submit">Masuk</button><div class="hint" id="gateMsg" aria-live="polite"></div></form></div>
+
+<div class="wrap">
+  <div class="top">
+    <div class="row"><svg width="44" height="44" viewBox="0 0 24 24" role="img" aria-label="Logo sementara Raja Foodtray"><rect width="24" height="24" rx="3" fill="#162654" stroke="#e8b22c" stroke-width=".6"/><polygon points="4,9 8.5,14 12,6 15.5,14 20,9 18.5,17.5 5.5,17.5" fill="#e8b22c"/><rect x="5.5" y="18.6" width="13" height="1.6" fill="#e8b22c"/></svg><div><div class="brand">RAJA FOODTRAY</div><div class="tag">Invoice dari surat jalan</div></div></div>
+    <div class="tabs" role="group" aria-label="Halaman">
+      <button type="button" id="tabBuat" aria-pressed="true">Buat invoice</button>
+      <button type="button" id="tabHist" aria-pressed="false">Riwayat</button>
+      <button type="button" id="tabFile" aria-pressed="false">Kirim file</button>
+      <button type="button" id="tabSet" aria-pressed="false">Pengaturan</button>
+    </div>
+  </div>
+
+  <!-- ============ BUAT ============ -->
+  <div id="vBuat" class="wrap">
+    <section class="card">
+      <h2><span class="step">1</span>Foto surat jalan <span class="hint" style="font-weight:400">(boleh dilewati)</span></h2>
+      <div><label for="fFoto">Pilih foto, isi nota di bawah terisi otomatis</label><input id="fFoto" type="file" accept="image/*"></div>
+      <img id="fotoPrev" class="prev" alt="Pratinjau foto surat jalan" hidden>
+      <div class="row">
+        <button type="button" class="primary" id="btnBaca" disabled>Baca foto otomatis</button>
+        <span class="hint" id="ocrStatus" aria-live="polite">Atau langsung ketik di nota di bawah.</span>
+      </div>
+    </section>
+
+    <section class="nota" aria-label="Nota invoice">
+      <div class="nhead">
+        <div class="nbrand"><div class="brand">RAJA FOODTRAY</div><div class="tag">Invoice</div></div>
+        <div class="nmeta">
+          <label for="fTgl">Tanggal</label><input id="fTgl" type="date">
+          <label for="fCustomer">Tuan / Toko</label><input id="fCustomer" autocomplete="off" placeholder="Nama customer">
+          <label for="fWa">No. WA</label><input id="fWa" inputmode="tel" autocomplete="off" placeholder="08xx">
+        </div>
+      </div>
+      <div class="nno">
+        <div><label for="fNo">Invoice No.</label><input id="fNo" autocomplete="off"></div>
+        <div><label for="fSj">Surat Jalan No.</label><input id="fSj" autocomplete="off"></div>
+        <div><label for="fTglSj">Tgl. Surat Jalan</label><input id="fTglSj" type="date"></div>
+      </div>
+      <div class="note warn" id="dupNote" hidden></div>
+      <div class="tbl"><table id="tItems">
+        <thead><tr><th class="c-qty n">Banyaknya</th><th class="c-sat">Satuan</th><th>Nama Barang</th><th class="c-hrg n">Harga Satuan</th><th class="c-jml n">Jumlah</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+      <div><button type="button" class="small" id="btnTambah">+ Tambah baris</button></div>
+      <div class="totalbar">
+        <div><span class="lbl">Terbilang</span><div class="terbilang" id="terbilang"></div></div>
+        <div style="text-align:right"><span class="lbl">Total</span><div class="grand" id="oTot"></div></div>
+      </div>
+      <div>
+        <span class="lbl">Transfer ke</span>
+        <div class="rek">
+          <label><span><input type="radio" name="rek" id="rekTonny" value="tonny" checked><span id="lblTonny"></span></span><img id="imgTonny" alt="Stiker rekening 1" hidden></label>
+          <label><span><input type="radio" name="rek" id="rekXue" value="xue"><span id="lblXue"></span></span><img id="imgXue" alt="Stiker rekening 2" hidden></label>
+        </div>
+        <div class="hint" id="rekHint"></div>
+      </div>
+      <div class="ttd"><div>Tanda Terima,</div><div>Hormat Kami,<br><b>RAJA FOODTRAY</b></div></div>
+    </section>
+
+    <section class="card">
+      <h2><span class="step">2</span>Simpan dan kirim</h2>
+      <div class="row">
+        <button type="button" class="primary" id="btnSimpan">Simpan invoice</button>
+        <button type="button" id="btnBaru">Nota baru</button>
+        <span class="hint" id="saveStatus" aria-live="polite"></span>
+      </div>
+      <div id="kirim" hidden class="wrap">
+        <div class="note" id="kirimStatus"></div>
+        <div class="row">
+          <button type="button" class="primary" id="btnKirim">Kirim ke WhatsApp</button>
+          <button type="button" id="btnPdf">Unduh PDF</button>
+          <button type="button" class="small" id="btnTandai">Tandai sudah terkirim</button>
+        </div>
+        <div class="hint" id="waHint" aria-live="polite"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ============ RIWAYAT ============ -->
+  <div id="vHist" class="wrap" hidden>
+    <section class="card">
+      <h2>Riwayat invoice</h2>
+      <div class="note" id="histNote" hidden></div>
+      <div class="tbl" id="histWrap" hidden><table id="tHist">
+        <thead><tr><th>No. invoice</th><th>Customer</th><th>Surat jalan</th><th class="n">Total</th><th>Status</th><th></th></tr></thead>
+        <tbody id="histRows"></tbody>
+      </table></div>
+      <div class="empty" id="histEmpty">Belum ada invoice. Setiap invoice yang disimpan muncul di sini bersama status pengirimannya, supaya tidak terkirim dua kali.</div>
+    </section>
+  </div>
+
+  <!-- ============ KIRIM FILE ============ -->
+  <div id="vFile" class="wrap" hidden>
+    <section class="card">
+      <h2>Kirim PDF atau foto</h2>
+      <div class="hint" id="fileTujuan"></div>
+      <div><label for="kfFile">File (PDF atau foto)</label><input id="kfFile" type="file" accept="application/pdf,image/*"></div>
+      <div><label for="kfTo">No. WA tujuan</label><input id="kfTo" inputmode="tel" autocomplete="off" placeholder="08xx"></div>
+      <div><label for="kfCaption">Keterangan (boleh kosong)</label><input id="kfCaption" autocomplete="off"></div>
+      <div class="row"><button type="button" class="primary" id="kfKirim">Kirim ke WhatsApp</button><span class="hint" id="kfStatus" aria-live="polite"></span></div>
+    </section>
+  </div>
+
+  <!-- ============ PENGATURAN ============ -->
+  <div id="vSet" class="wrap" hidden>
+    <section class="card">
+      <h2>Logo dan kop invoice</h2>
+      <div class="hint">Unggah logo Raja Foodtray. Logo tampil di kiri atas PDF, di samping nama dan alamat. Bisa juga mengunggah kop yang melebar penuh, atau kertas template A4 tegak (misalnya template MITSONIC) yang dipakai sebagai latar tiap halaman.</div>
+      <div><label for="upKop">Logo, kop, atau kertas template (JPG/PNG)</label><input id="upKop" type="file" accept="image/*"></div>
+      <img id="pvKop" class="prev" alt="Logo atau kop yang tersimpan" hidden>
+      <div class="grid">
+        <div><label for="sAtas">Jarak isi dari atas (mm), untuk template A4</label><input id="sAtas" inputmode="numeric"></div>
+        <div><label for="sPerusahaan">Nama usaha di kop</label><input id="sPerusahaan"></div>
+        <div><label for="sAlamat">Alamat</label><input id="sAlamat"></div>
+        <div><label for="sTelp">Telepon</label><input id="sTelp"></div>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Stiker rekening</h2>
+      <div class="grid">
+        <div><label for="upTonny">Stiker rekening 1</label><input id="upTonny" type="file" accept="image/*"><img id="pvTonny" class="prev" alt="Stiker rekening 1 tersimpan" hidden>
+          <label for="sRekTonny">Teks bila tanpa stiker</label><input id="sRekTonny"></div>
+        <div><label for="upXue">Stiker rekening 2</label><input id="upXue" type="file" accept="image/*"><img id="pvXue" class="prev" alt="Stiker rekening 2 tersimpan" hidden>
+          <label for="sRekXue">Teks bila tanpa stiker</label><input id="sRekXue"></div>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Sambungan WhatsApp</h2>
+      <div class="note" id="waStatus" aria-live="polite">Memeriksa sambungan…</div>
+      <img id="waQr" alt="Kode QR untuk menyambungkan WhatsApp" hidden>
+      <div class="hint" id="waCara" hidden>Di HP: WhatsApp, menu Perangkat tertaut, Tautkan perangkat, lalu arahkan kamera ke kode ini.</div>
+      <div class="row"><button type="button" class="small danger" id="waLogout" hidden>Putuskan WhatsApp</button></div>
+    </section>
+    <section class="card">
+      <h2>Kontak tujuan</h2>
+      <div class="grid">
+        <div><label for="sWaNama">Nama kontak</label><input id="sWaNama"></div>
+        <div><label for="sWaNomor">Nomor WhatsApp kontak</label><input id="sWaNomor" inputmode="tel" placeholder="08xx atau 628xx"></div>
+      </div>
+      <div><label for="sPesan">Isi pesan</label><textarea id="sPesan"></textarea>
+        <div class="hint">Bisa memakai {no}, {customer}, {sj}, {total}, {rekening}.</div></div>
+      <div class="row"><button type="button" class="primary" id="btnSetSimpan">Simpan pengaturan</button><span class="hint" id="setStatus" aria-live="polite"></span></div>
+    </section>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const rp = n => 'Rp ' + Math.round(n||0).toLocaleString('id-ID');
+const num = v => Number(String(v==null?'':v).replace(/[^\d]/g,'')) || 0;
+const today = () => { const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+const fmtTgl = s => s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s.split('-').reverse().join('/') : (s||'-');
+const sjKey = s => String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+
+const S = ['','satu','dua','tiga','empat','lima','enam','tujuh','delapan','sembilan','sepuluh','sebelas'];
+function tb(n){
+  if(n<12) return S[n];
+  if(n<20) return tb(n-10)+' belas';
+  if(n<100) return tb(Math.floor(n/10))+' puluh '+tb(n%10);
+  if(n<200) return 'seratus '+tb(n-100);
+  if(n<1e3) return tb(Math.floor(n/100))+' ratus '+tb(n%100);
+  if(n<2e3) return 'seribu '+tb(n-1e3);
+  if(n<1e6) return tb(Math.floor(n/1e3))+' ribu '+tb(n%1e3);
+  if(n<1e9) return tb(Math.floor(n/1e6))+' juta '+tb(n%1e6);
+  if(n<1e12) return tb(Math.floor(n/1e9))+' miliar '+tb(n%1e9);
+  return tb(Math.floor(n/1e12))+' triliun '+tb(n%1e12);
+}
+const terbilang = n => n>0 ? (tb(Math.round(n)).replace(/\s+/g,' ').trim()+' rupiah') : 'nol rupiah';
+
+/* ---------- state ---------- */
+const DEF_PESAN = 'Halo, berikut invoice {no} untuk {customer}, surat jalan {sj}, total {total}. Pembayaran ke {rekening}. Terima kasih.';
+let settings = {perusahaan:'RAJA FOODTRAY', alamat:'', telp:'', atas:'45', waNama:'Kontak', waNomor:'', pesan:DEF_PESAN, rekTonny:'Rekening 1', rekXue:'Rekening 2'};
+const SET_IDS = {sPerusahaan:'perusahaan', sAlamat:'alamat', sTelp:'telp', sAtas:'atas', sWaNama:'waNama', sWaNomor:'waNomor', sPesan:'pesan', sRekTonny:'rekTonny', sRekXue:'rekXue'};
+let imgs = {kop:null, tonny:null, xue:null};
+let invoices = [];
+let db = null, sample = null, downloads = null;
+let fotoBlob = null, noEdited = false, dirty = true, dupArmed = false, ulang = false;
+const blank = () => ({id:null, customer:'', wa:'', sj:'', tglSj:'', no:'', tgl:today(), items:[{nama:'',qty:'',satuan:'',harga:''}], rek:'tonny', status:'belum', sentAt:null, createdAt:null});
+let cur = blank();
+
+const rekLabel = k => k==='xue' ? (settings.rekXue||'Rekening 2') : (settings.rekTonny||'Rekening 1');
+const total = inv => inv.items.reduce((a,it)=>a+num(it.qty)*num(it.harga),0);
+
+function nextNo(){
+  const d=new Date(), pre='INV/'+String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,'0')+'/';
+  let max=0; invoices.forEach(v=>{ if(String(v.no||'').startsWith(pre)){ const n=parseInt(String(v.no).slice(pre.length),10); if(n>max) max=n; } });
+  return pre+String(max+1).padStart(3,'0');
+}
+
+/* ---------- tabs ---------- */
+function show(v){
+  [['Buat','vBuat'],['Hist','vHist'],['File','vFile'],['Set','vSet']].forEach(([t,id])=>{ $(id).hidden = t!==v; $('tab'+t).setAttribute('aria-pressed', String(t===v)); });
+}
+$('tabBuat').onclick=()=>show('Buat'); $('tabHist').onclick=()=>show('Hist'); $('tabSet').onclick=()=>show('Set'); $('tabFile').onclick=()=>show('File');
+
+/* ---------- form ---------- */
+function touch(){ dirty=true; dupArmed=false; renderKirim(); }
+function recalc(){
+  document.querySelectorAll('#rows tr').forEach((tr,i)=>{ const it=cur.items[i]; tr.querySelector('.jml').textContent = rp(num(it.qty)*num(it.harga)); });
+  const t=total(cur); $('oTot').textContent=rp(t); $('terbilang').textContent=terbilang(t);
+}
+function cell(it,key,cls,ph,numeric){
+  const td=document.createElement('td'); if(cls) td.className=cls;
+  const inp=document.createElement('input'); inp.value=it[key]; inp.placeholder=ph; inp.setAttribute('aria-label',ph); inp.autocomplete='off';
+  if(numeric) inp.inputMode='numeric';
+  inp.addEventListener('input',()=>{ it[key]=inp.value; recalc(); touch(); });
+  td.appendChild(inp); return td;
+}
+function renderRows(){
+  const body=$('rows'); body.textContent='';
+  cur.items.forEach((it,i)=>{
+    const tr=document.createElement('tr');
+    tr.append(cell(it,'qty','n','Banyaknya',true), cell(it,'satuan','','Satuan'), cell(it,'nama','','Nama barang'), cell(it,'harga','n','Harga satuan',true));
+    const j=document.createElement('td'); j.className='n jml'; tr.appendChild(j);
+    const x=document.createElement('td'); x.className='x';
+    const b=document.createElement('button'); b.type='button'; b.textContent='×'; b.setAttribute('aria-label','Hapus baris '+(i+1));
+    b.onclick=()=>{ cur.items.splice(i,1); if(!cur.items.length) cur.items.push({nama:'',qty:'',satuan:'',harga:''}); renderRows(); touch(); };
+    x.appendChild(b); tr.appendChild(x); body.appendChild(tr);
+  });
+  recalc();
+}
+function renderForm(){
+  $('fCustomer').value=cur.customer; $('fWa').value=cur.wa||''; $('fSj').value=cur.sj; $('fTglSj').value=cur.tglSj||''; $('fNo').value=cur.no; $('fTgl').value=cur.tgl||'';
+  $(cur.rek==='xue'?'rekXue':'rekTonny').checked=true;
+  renderRows(); checkDup(); renderKirim();
+}
+function renderRek(){
+  $('lblTonny').textContent=rekLabel('tonny'); $('lblXue').textContent=rekLabel('xue');
+  [['imgTonny','pvTonny','tonny'],['imgXue','pvXue','xue'],[null,'pvKop','kop']].forEach(([a,b,k])=>{
+    [a,b].forEach(id=>{ if(!id) return; const el=$(id); if(imgs[k]){ el.src=imgs[k].data; el.hidden=false; } else el.hidden=true; });
+  });
+  $('rekHint').textContent = (imgs.tonny&&imgs.xue) ? '' : 'Stiker rekening asli belum lengkap. Unggah di tab Pengaturan supaya tampil di PDF.';
+}
+[['fCustomer','customer'],['fWa','wa'],['fSj','sj'],['fTglSj','tglSj'],['fNo','no'],['fTgl','tgl']].forEach(([id,k])=>{
+  $(id).addEventListener('input',()=>{ cur[k]=$(id).value; if(k==='no') noEdited=true; if(k==='sj') checkDup(); touch(); });
+});
+['rekTonny','rekXue'].forEach(id=>$(id).addEventListener('change',()=>{ cur.rek=$(id).value; touch(); }));
+$('btnTambah').onclick=()=>{ cur.items.push({nama:'',qty:'',satuan:'',harga:''}); renderRows(); touch(); const r=$('rows').lastElementChild; r&&r.querySelector('input').focus(); };
+
+function dupOf(){ const k=sjKey(cur.sj); return k ? invoices.find(v=>v.id!==cur.id && sjKey(v.sj)===k) : null; }
+function checkDup(){
+  const d=dupOf(), n=$('dupNote');
+  if(!d){ n.hidden=true; return; }
+  n.hidden=false;
+  n.textContent='Surat jalan '+cur.sj+' sudah punya invoice '+(d.no||'')+' untuk '+(d.customer||'-')+' ('+statusText(d)+'). Periksa Riwayat dulu supaya tidak dobel.';
+}
+function statusText(v){
+  if(v.status==='terkirim') return 'terkirim'+(v.sentAt?' '+new Date(v.sentAt).toLocaleString('id-ID',{dateStyle:'short',timeStyle:'short'}):'');
+  if(v.status==='wa') return 'WhatsApp dibuka, belum dikonfirmasi';
+  return 'belum dikirim';
+}
+
+/* ---------- baca foto ---------- */
+function loadImage(file){
+  return new Promise((res,rej)=>{ const url=URL.createObjectURL(file), im=new Image();
+    im.onload=()=>{ URL.revokeObjectURL(url); res(im); }; im.onerror=()=>{ URL.revokeObjectURL(url); rej(new Error('gambar')); }; im.src=url; });
+}
+function toCanvas(im,maxSide){
+  const s=Math.min(1, maxSide/Math.max(im.naturalWidth, im.naturalHeight));
+  const c=document.createElement('canvas'); c.width=Math.max(1,Math.round(im.naturalWidth*s)); c.height=Math.max(1,Math.round(im.naturalHeight*s));
+  const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(im,0,0,c.width,c.height); return c;
+}
+$('fFoto').addEventListener('change', async ()=>{
+  const f=$('fFoto').files[0]; fotoBlob=null; $('fotoPrev').hidden=true;
+  if(!f) { updateCaps(); return; }
+  try{
+    const c=toCanvas(await loadImage(f),1600);
+    fotoBlob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.85));
+    $('fotoPrev').src=c.toDataURL('image/jpeg',0.6); $('fotoPrev').hidden=false;
+    $('ocrStatus').textContent = sample ? 'Foto siap. Tekan Baca foto otomatis.' : 'Foto siap, tetapi pembacaan otomatis tidak tersedia di tampilan ini. Isi barang secara manual.';
+  }catch(e){ $('ocrStatus').textContent='Foto tidak bisa dibuka. Coba foto lain (JPG atau PNG).'; }
+  updateCaps();
+});
+function updateCaps(){ $('btnBaca').disabled = !(sample && fotoBlob); }
+$('btnBaca').onclick = async ()=>{
+  if(!sample||!fotoBlob) return;
+  $('btnBaca').disabled=true; $('ocrStatus').textContent='Sedang membaca foto…';
+  try{
+    const r = await sample.json('',{images:[fotoBlob]});
+    const items = Array.isArray(r&&r.items) ? r.items.map(it=>({nama:String(it.nama||'').slice(0,200), qty:String(num(it.qty)||''), satuan:String(it.satuan||'').slice(0,20), harga:''})).filter(it=>it.nama||it.qty) : [];
+    if(!items.length){ $('ocrStatus').textContent='Tidak ada barang yang terbaca. Coba foto yang lebih terang dan tegak, atau isi manual.'; }
+    else{
+      cur.items=items; cur.sj=String((r.no_surat_jalan)||'').slice(0,60) || cur.sj;
+      if(typeof r.tanggal==='string' && /^\d{4}-\d{2}-\d{2}$/.test(r.tanggal)) cur.tglSj=r.tanggal;
+      renderForm(); touch();
+      $('ocrStatus').textContent=items.length+' barang terbaca. Cocokkan dengan foto, lalu isi harga satuan.';
+      const h=$('rows').querySelector('td:nth-child(4) input'); h&&h.focus();
+    }
+  }catch(e){
+    const c=e&&e.code;
+    $('ocrStatus').textContent = c==='not_granted' ? 'Izin memakai Claude ditolak. Isi barang secara manual.' :
+      c==='rate_limited' ? 'Terlalu sering. Tunggu sebentar lalu coba lagi.' :
+      (c==='images_unavailable'||c==='image_rejected') ? 'Foto tidak bisa dikirim untuk dibaca di tampilan ini. Isi barang secara manual.' :
+      'Gagal membaca foto. Coba lagi atau isi manual.';
+  }
+  updateCaps();
+};
+
+/* ---------- simpan ---------- */
+function clean(){
+  return {no:cur.no.trim(), tgl:cur.tgl, customer:cur.customer.trim(), wa:String(cur.wa||'').trim(), sj:cur.sj.trim(), tglSj:cur.tglSj||'',
+    items:cur.items.filter(it=>it.nama.trim()||num(it.qty)).map(it=>({nama:it.nama.trim(), qty:num(it.qty), satuan:it.satuan.trim(), harga:num(it.harga)})),
+    rek:cur.rek, status:cur.status||'belum', sentAt:cur.sentAt||null, createdAt:cur.createdAt||Date.now(), updatedAt:Date.now()};
+}
+$('btnSimpan').onclick = async ()=>{
+  const st=$('saveStatus'), d=clean();
+  if(!d.customer){ st.textContent='Isi nama customer dulu.'; $('fCustomer').focus(); return; }
+  if(!d.items.length){ st.textContent='Belum ada barang.'; return; }
+  if(d.items.some(it=>!it.harga||!it.qty)){ st.textContent='Masih ada barang tanpa jumlah atau harga satuan.'; return; }
+  if(!d.no){ d.no=cur.no=nextNo(); $('fNo').value=d.no; }
+  const dup=dupOf();
+  if(dup && !dupArmed){ dupArmed=true; st.textContent='Surat jalan ini sudah punya invoice '+(dup.no||'')+'. Tekan Simpan sekali lagi bila memang perlu invoice kedua.'; return; }
+  d.total=d.items.reduce((a,it)=>a+it.qty*it.harga,0); d.sjKey=sjKey(d.sj);
+  $('btnSimpan').disabled=true;
+  try{
+    if(db){
+      const ref = cur.id && cur.id!=='lokal' ? db.collection('invoices').doc(cur.id) : db.collection('invoices').doc();
+      cur.id=ref.id; await ref.set(d); st.textContent='Tersimpan di Riwayat.';
+    } else { cur.id='lokal'; st.textContent='Riwayat tidak tersedia di tampilan ini, invoice hanya ada sampai halaman ditutup.'; }
+    cur.createdAt=d.createdAt; dirty=false; dupArmed=false; ulang=false; renderKirim();
+  }catch(e){ st.textContent = e&&e.code==='quota_exceeded' ? 'Penyimpanan penuh. Hapus invoice lama di Riwayat.' : 'Gagal menyimpan. Coba lagi.'; }
+  $('btnSimpan').disabled=false;
+};
+$('btnBaru').onclick = ()=>{ cur=blank(); cur.no=nextNo(); noEdited=false; dirty=true; fotoBlob=null; $('fFoto').value=''; $('fotoPrev').hidden=true; $('saveStatus').textContent=''; $('ocrStatus').textContent='Pilih foto surat jalan untuk invoice berikutnya.'; renderForm(); updateCaps(); };
+
+/* ---------- kirim ---------- */
+function waMsg(inv){
+  return (settings.pesan||DEF_PESAN).replace(/\{no\}/g,inv.no||'').replace(/\{customer\}/g,inv.customer||'').replace(/\{sj\}/g,inv.sj||'-').replace(/\{total\}/g,rp(total(inv))).replace(/\{rekening\}/g,rekLabel(inv.rek));
+}
+const pdfName = inv => 'Invoice-'+String(inv.no||'').replace(/[^A-Za-z0-9]+/g,'-')+'-'+String(inv.customer||'').replace(/[^A-Za-z0-9]+/g,'-').slice(0,40)+'.pdf';
+const toB64 = blob => new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(String(r.result).split(',')[1]); r.onerror=rej; r.readAsDataURL(blob); });
+let sending=false, kirimMsg='';
+function renderKirim(){
+  const on=waState.status==='terhubung', nama=cur.customer||'customer', adaNomor=String(cur.wa||'').replace(/\D/g,'').length>=9;
+  $('fileTujuan').textContent = !on ? 'WhatsApp belum terhubung. Scan QR di tab Pengaturan.' : 'Isi nomor tujuan, pilih file, lalu kirim. File langsung terkirim.';
+  $('kfKirim').disabled = !on || sending;
+  const saved = cur.id && !dirty; $('kirim').hidden=false;
+  const sent = saved && cur.status==='terkirim', ks=$('kirimStatus');
+  ks.className='note'+(sent?' warn':''); ks.textContent = !saved ? 'Belum disimpan. Tombol Kirim ikut menyimpan invoice ini.' : sent ? 'Invoice ini sudah '+statusText(cur)+'. Jangan kirim lagi kecuali memang diminta.' : 'Status: '+statusText(cur)+'.';
+  $('btnKirim').textContent = sending ? 'Mengirim…' : (sent ? (ulang?'Ya, kirim ulang ke ':'Kirim ulang ke ') : 'Kirim ke WhatsApp ')+nama;
+  $('btnKirim').disabled = sending || !on || !adaNomor;
+  $('waHint').textContent = kirimMsg || (!on ? 'WhatsApp belum terhubung. Scan QR di tab Pengaturan.' : !adaNomor ? 'Isi No. WA customer di nota.' : 'PDF invoice dikirim langsung ke '+nama+' beserta pesannya.');
+  $('btnTandai').textContent = sent ? 'Batalkan tanda terkirim' : 'Tandai sudah terkirim';
+}
+async function setStatus(s){
+  cur.status=s; cur.sentAt = s==='terkirim' ? Date.now() : null; renderKirim();
+  if(db && cur.id && cur.id!=='lokal'){ try{ await db.collection('invoices').doc(cur.id).update({status:s, sentAt:cur.sentAt, updatedAt:Date.now()}); }catch(e){ $('saveStatus').textContent='Status belum tersimpan. Coba lagi.'; } }
+}
+$('btnKirim').onclick = async ()=>{
+  if(!(cur.id && !dirty)){ await $('btnSimpan').onclick(); if(!(cur.id && !dirty)) return; }
+  if(cur.status==='terkirim' && !ulang){ ulang=true; kirimMsg='Invoice ini sudah pernah terkirim. Tekan sekali lagi bila memang mau kirim ulang.'; renderKirim(); return; }
+  const nama0=cur.customer||'customer'; const inv={...clean(), no:cur.no}; sending=true; kirimMsg=''; renderKirim();
+  try{
+    const r=await api('POST','/api/send',{id:cur.id, to:cur.wa, pdf:await toB64(makePdf(inv)), filename:pdfName(inv), caption:waMsg(inv), force:cur.status==='terkirim'});
+    cur.status='terkirim'; cur.sentAt=r.sentAt; ulang=false; kirimMsg='Terkirim ke '+nama0+'.'; refresh();
+  }catch(e){ kirimMsg='Gagal mengirim: '+(e.message||'coba lagi.'); }
+  sending=false; renderKirim();
+};
+$('btnTandai').onclick=()=>{ kirimMsg=''; setStatus(cur.status==='terkirim' ? 'belum' : 'terkirim'); };
+$('kfKirim').onclick = async ()=>{
+  const f=$('kfFile').files[0], st=$('kfStatus'); if(!f){ st.textContent='Pilih file dulu.'; return; }
+  const isPdf=f.type==='application/pdf'||/\.pdf$/i.test(f.name), force=$('kfKirim').dataset.force==='1';
+  if(!isPdf && !f.type.startsWith('image/')){ st.textContent='Hanya PDF atau foto.'; return; }
+  sending=true; renderKirim(); st.textContent='Mengirim…';
+  try{
+    let blob=f; if(!isPdf){ const c=toCanvas(await loadImage(f),2000); blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.88)); }
+    await api('POST','/api/send-file',{kind:isPdf?'document':'image', data:await toB64(blob), filename:f.name, caption:$('kfCaption').value, to:$('kfTo').value, force});
+    st.textContent='Terkirim.'; $('kfFile').value=''; $('kfCaption').value=''; $('kfKirim').dataset.force=''; $('kfKirim').textContent='Kirim ke WhatsApp';
+  }catch(e){
+    if(e.status===409){ st.textContent=e.message+' Tekan sekali lagi bila memang mau kirim ulang.'; $('kfKirim').dataset.force='1'; $('kfKirim').textContent='Ya, kirim ulang'; }
+    else st.textContent='Gagal mengirim: '+(e.message||'coba lagi.');
+  }
+  sending=false; renderKirim();
+};
+$('kfFile').addEventListener('change',()=>{ $('kfKirim').dataset.force=''; $('kfKirim').textContent='Kirim ke WhatsApp'; $('kfStatus').textContent=''; });
+$('btnPdf').onclick=()=> savePdf({...clean(), no:cur.no}, $('saveStatus'));
+
+async function savePdf(inv, st){
+  if(!downloads){ st.textContent='Unduhan tidak tersedia di tampilan ini.'; return; }
+  try{
+    const blob=makePdf(inv);
+    await downloads.save({filename:pdfName(inv), data:blob}); st.textContent='PDF diunduh.';
+  }catch(e){ st.textContent = (e&&e.code) ? 'PDF tidak jadi disimpan.' : 'Gagal membuat PDF.'; }
+}
+
+/* ---------- PDF ---------- */
+/* Logo sementara (mahkota di atas baki), dipakai sampai logo asli diunggah. */
+function emblem(d,x,y,s,ring){
+  const u=s/24, p=[[4,9],[8.5,14],[12,6],[15.5,14],[20,9],[18.5,17.5],[5.5,17.5]];
+  d.setFillColor(22,38,84); d.roundedRect(x,y,s,s,3*u,3*u,'F');
+  if(ring){ d.setDrawColor(232,178,44); d.setLineWidth(.5); d.roundedRect(x,y,s,s,3*u,3*u,'S'); }
+  d.setFillColor(232,178,44);
+  d.lines(p.slice(1).map((q,i)=>[(q[0]-p[i][0])*u,(q[1]-p[i][1])*u]), x+p[0][0]*u, y+p[0][1]*u, [1,1], 'F', true);
+  d.rect(x+5.5*u,y+18.6*u,13*u,1.6*u,'F');
+}
+function makePdf(inv){
+  const d=new window.jspdf.jsPDF({unit:'mm',format:'a4'}), W=210, H=297, M=15;
+  const NAVY=[22,38,84], GOLD=[232,178,44], INK=[28,32,44], MUTE=[110,118,135], SOFT=[244,246,251], LINE=[214,220,232], WHITE=[255,255,255];
+  const kop=imgs.kop, full=!!kop && kop.h/kop.w>1.2, wide=!!kop && !full && kop.w/kop.h>3.2;
+  const top=()=> full ? (num(settings.atas)||45) : M, bottom = full ? 30 : 20;
+  const font=(b,s)=>{ d.setFont('helvetica',b?'bold':'normal'); d.setFontSize(s); };
+  const col=c=>d.setTextColor(c[0],c[1],c[2]), fill=c=>d.setFillColor(c[0],c[1],c[2]), stroke=c=>d.setDrawColor(c[0],c[1],c[2]);
+  const caps=(t,x,y)=>{ font(1,7.5); col(MUTE); d.text(t,x,y); };
+  const nf=n=>Math.round(n).toLocaleString('id-ID');
+  const usaha=String(settings.perusahaan||'RAJA FOODTRAY');
+  const bg=()=>{ if(full) d.addImage(kop.data,'JPEG',0,0,W,H); };
+  bg(); let y, band=false;
+  if(full) y=top();
+  else if(wide){ const h=(W-2*M)*kop.h/kop.w; d.addImage(kop.data,'JPEG',M,M,W-2*M,h); y=M+h+9; }
+  else {
+    const BH=40, lh=24, ly=(BH-lh)/2; let x=M;
+    fill(NAVY); d.rect(0,0,W,BH,'F'); fill(GOLD); d.rect(0,BH,W,1.4,'F');
+    if(kop){ const lw=Math.min(60,lh*kop.w/kop.h); fill(WHITE); d.roundedRect(M-1.5,ly-1.5,lw+3,lh+3,2,2,'F'); d.addImage(kop.data,'JPEG',M,ly,lw,lh); x=M+lw+7; }
+    else { emblem(d,M,ly,lh,true); x=M+lh+6; }
+    font(1,17); col(WHITE); d.text(usaha,x,ly+8);
+    font(0,8.5); col([200,208,228]); let ty=ly+13.5;
+    [settings.alamat, settings.telp].filter(Boolean).forEach(t=>{ const l=d.splitTextToSize(String(t),W-M-x-52).slice(0,2); d.text(l,x,ty); ty+=l.length*3.8; });
+    font(1,24); col(GOLD); d.text('INVOICE',W-M,ly+10,{align:'right'});
+    font(0,10); col(WHITE); d.text(String(inv.no||''),W-M,ly+17,{align:'right'});
+    y=BH+13; band=true;
+  }
+  if(!band){ font(1,22); col(NAVY); d.text('INVOICE',W-M,y+5,{align:'right'}); }
+  caps('KEPADA YTH. TUAN / TOKO',M,y);
+  font(1,13); col(INK); const cl=d.splitTextToSize(inv.customer||'-',95); d.text(cl,M,y+6.5);
+  let my = band ? y : y+13;
+  [...(band?[]:[['No. Invoice',inv.no]]),['Tanggal',fmtTgl(inv.tgl)],['No. Surat Jalan',inv.sj||'-'],['Tgl. Surat Jalan',inv.tglSj?fmtTgl(inv.tglSj):'']].filter(r=>r[1]).forEach(([a,b])=>{
+    font(0,8.5); col(MUTE); d.text(a,W-M-62,my); font(1,9.5); col(INK); d.text(String(b),W-M,my,{align:'right'}); my+=5.4; });
+  y=Math.max(y+6.5+cl.length*5.6, my)+5;
+  const cols=[[28,'Banyaknya','left'],[88,'Nama Barang','left'],[32,'Harga Satuan','right'],[32,'Jumlah','right']];
+  const cellText=(t,x,w,al,yy)=>{ if(al==='right') d.text(t,x+w-2,yy,{align:'right'}); else if(al==='center') d.text(t,x+w/2,yy,{align:'center'}); else d.text(t,x+2,yy); };
+  const head=()=>{ fill(NAVY); d.roundedRect(M,y,W-2*M,8,1.2,1.2,'F'); col(WHITE); font(1,8.5); let x=M; cols.forEach(([w,t,al])=>{ cellText(t,x,w,al,y+5.3); x+=w; }); y+=8; };
+  const need=h=>{ if(y+h>H-bottom){ d.addPage(); bg(); y=top(); return true; } return false; };
+  head(); d.setLineWidth(.2);
+  inv.items.forEach((it,i)=>{
+    font(0,9.5); const lines=d.splitTextToSize(it.nama||'-',84), h=Math.max(8, lines.length*4.4+3.6);
+    if(need(h)) head();
+    if(i%2===1){ fill(SOFT); d.rect(M,y,W-2*M,h,'F'); }
+    stroke(LINE); d.line(M,y+h,W-M,y+h);
+    let x=M; const vals=[(nf(it.qty)+' '+(it.satuan||'')).trim(), lines, nf(it.harga), nf(it.qty*it.harga)];
+    cols.forEach(([w,_,al],c)=>{ font(c===3,9.5); col(INK); cellText(vals[c],x,w,al,y+5.4); x+=w; });
+    y+=h;
+  });
+  const tot=inv.items.reduce((a,it)=>a+it.qty*it.harga,0), tw=80;
+  y+=6; need(22);
+  fill(NAVY); d.roundedRect(W-M-tw,y,tw,13,2,2,'F');
+  font(1,9); col(GOLD); d.text('TOTAL',W-M-tw+5,y+8.2);
+  font(1,14); col(WHITE); d.text('Rp '+nf(tot),W-M-5,y+8.8,{align:'right'});
+  caps('TERBILANG',M,y+3);
+  d.setFont('helvetica','italic'); d.setFontSize(9); col(INK);
+  const tl=d.splitTextToSize(terbilang(tot).replace(/^./,c=>c.toUpperCase()),W-2*M-tw-8); d.text(tl,M,y+8);
+  y+=Math.max(13, 8+tl.length*4.2)+9;
+  const st=imgs[inv.rek==='xue'?'xue':'tonny']; let sw=0, sh=0; if(st){ sw=70; sh=sw*st.h/st.w; if(sh>46){ sh=46; sw=sh*st.w/st.h; } }
+  const ph=Math.max(sh+14, 24), pw= st ? Math.max(sw+10,84) : 96;
+  need(ph+48);
+  stroke(LINE); d.setLineWidth(.3); fill(SOFT); d.roundedRect(M,y,pw,ph,2,2,'FD');
+  caps('PEMBAYARAN TRANSFER KE',M+5,y+6.5);
+  if(st) d.addImage(st.data,'JPEG',M+5,y+9.5,sw,sh); else { font(1,12); col(NAVY); d.text(d.splitTextToSize(rekLabel(inv.rek),pw-10),M+5,y+15); }
+  y+=ph+10;
+  font(0,10); col(INK); d.text('Tanda Terima,',M+25,y,{align:'center'}); d.text('Hormat Kami,',W-M-27,y,{align:'center'});
+  stroke(INK); d.setLineWidth(.3); d.line(M,y+24,M+50,y+24); d.line(W-M-52,y+24,W-M-2,y+24);
+  font(1,9); d.text(usaha,W-M-27,y+28.5,{align:'center'});
+  if(!full){ const n=d.getNumberOfPages(); for(let i=1;i<=n;i++){ d.setPage(i); fill(GOLD); d.rect(M,H-13,W-2*M,.5,'F'); font(0,8); col(MUTE); d.text('Terima kasih atas kepercayaan Anda.',M,H-8.5); d.text('Halaman '+i+' dari '+n,W-M,H-8.5,{align:'right'}); } }
+  return d.output('blob');
+}
+
+/* ---------- riwayat ---------- */
+function renderHist(){
+  const body=$('histRows'); body.textContent='';
+  $('histEmpty').hidden = invoices.length>0; $('histWrap').hidden = !invoices.length;
+  invoices.forEach(v=>{
+    const tr=document.createElement('tr');
+    const td=(t,cls)=>{ const e=document.createElement('td'); if(cls) e.className=cls; e.textContent=t; tr.appendChild(e); return e; };
+    td((v.no||'-')+'\n'+fmtTgl(v.tgl)).style.whiteSpace='pre-line'; td(v.customer||'-'); td(v.sj||'-'); td(rp(v.total),'n');
+    const s=document.createElement('td'), p=document.createElement('span');
+    p.className='pill'+(v.status==='terkirim'?' ok':v.status==='wa'?' warn':''); p.textContent = v.status==='terkirim'?'Terkirim':v.status==='wa'?'Cek WhatsApp':'Belum dikirim';
+    s.appendChild(p); if(v.sentAt){ const t=document.createElement('div'); t.className='hint'; t.textContent=new Date(v.sentAt).toLocaleString('id-ID',{dateStyle:'short',timeStyle:'short'}); s.appendChild(t); }
+    tr.appendChild(s);
+    const a=document.createElement('td'); a.className='row'; a.style.border='none';
+    const mk=(t,fn,cls)=>{ const b=document.createElement('button'); b.type='button'; b.className='small'+(cls?' '+cls:''); b.textContent=t; b.onclick=()=>fn(b); a.appendChild(b); };
+    mk('Buka',()=>openInv(v)); mk('PDF',()=>savePdf(v,noteHist()));
+    mk('Hapus',async b=>{ if(b.dataset.arm!=='1'){ b.dataset.arm='1'; b.textContent='Yakin hapus?'; setTimeout(()=>{ b.dataset.arm=''; b.textContent='Hapus'; },4000); return; }
+      try{ await db.collection('invoices').doc(v.id).delete(); if(cur.id===v.id){ cur.id=null; dirty=true; renderKirim(); } }catch(e){ noteHist().textContent='Gagal menghapus.'; } },'danger');
+    tr.appendChild(a); body.appendChild(tr);
+  });
+  if(!cur.id && !noEdited){ cur.no=nextNo(); $('fNo').value=cur.no; }
+  checkDup();
+}
+function noteHist(){ const n=$('histNote'); n.hidden=false; n.className='note'; return n; }
+function openInv(v){
+  cur={id:v.id, customer:v.customer||'', wa:v.wa||'', sj:v.sj||'', tglSj:v.tglSj||'', no:v.no||'', tgl:v.tgl||today(), rek:v.rek||'tonny', status:v.status||'belum', sentAt:v.sentAt||null, createdAt:v.createdAt||null,
+    items:(v.items||[]).map(it=>({nama:String(it.nama||''), qty:String(it.qty||''), satuan:String(it.satuan||''), harga:String(it.harga||'')}))};
+  if(!cur.items.length) cur.items.push({nama:'',qty:'',satuan:'',harga:''});
+  noEdited=true; dirty=false; ulang=false; $('saveStatus').textContent='Invoice '+cur.no+' dibuka dari Riwayat.'; renderForm(); show('Buat');
+}
+
+/* ---------- pengaturan ---------- */
+function renderSet(){ Object.entries(SET_IDS).forEach(([id,k])=>{ $(id).value=settings[k]==null?'':settings[k]; }); renderRek(); renderKirim(); }
+$('btnSetSimpan').onclick = async ()=>{
+  Object.entries(SET_IDS).forEach(([id,k])=>{ settings[k]=$(id).value; });
+  renderRek(); renderKirim();
+  if(!db){ $('setStatus').textContent='Tidak bisa disimpan di tampilan ini, berlaku sampai halaman ditutup.'; return; }
+  try{ await db.doc('settings/main').set({...settings}); $('setStatus').textContent='Pengaturan tersimpan.'; }catch(e){ $('setStatus').textContent='Gagal menyimpan pengaturan.'; }
+};
+function bindUpload(inputId,key,maxSide){
+  $(inputId).addEventListener('change', async ()=>{
+    const f=$(inputId).files[0]; if(!f) return; const st=$('setStatus'); st.textContent='Memproses gambar…';
+    try{
+      const im=await loadImage(f); let side=maxSide, q=0.85, c, data;
+      for(let i=0;i<8;i++){ c=toCanvas(im,side); data=c.toDataURL('image/jpeg',q); if(data.length<230000) break; if(q>0.5) q-=0.12; else side=Math.round(side*0.82); }
+      if(data.length>=230000){ st.textContent='Gambar terlalu besar. Pakai gambar yang lebih kecil.'; return; }
+      imgs[key]={data, w:c.width, h:c.height}; renderRek();
+      if(db){ await db.doc('settings/img_'+key).set(imgs[key]); st.textContent='Gambar tersimpan.'; } else st.textContent='Gambar dipakai sampai halaman ditutup.';
+    }catch(e){ st.textContent='Gambar gagal diproses atau disimpan.'; }
+  });
+}
+bindUpload('upKop','kop',1300); bindUpload('upTonny','tonny',800); bindUpload('upXue','xue',800);
+
+/* ---------- sambungan ke server ---------- */
+let waState={status:'mulai'}, PIN='', snapCb=null, lastInv='';
+try{ PIN=localStorage.getItem('rf_pin')||''; }catch(e){}
+async function api(method,path,data){
+  const r=await fetch(path,{method, headers:{'x-pin':PIN, ...(data?{'Content-Type':'application/json'}:{})}, body:data?JSON.stringify(data):undefined});
+  let j={}; try{ j=await r.json(); }catch(e){}
+  if(r.status===401||r.status===429){ showGate(j.message); }
+  if(!r.ok) throw Object.assign(new Error(j.message||'Gagal.'),{status:r.status});
+  return j;
+}
+function showGate(msg){ $('gate').hidden=false; $('gateMsg').textContent=msg||''; $('gatePin').focus(); }
+$('gateForm').addEventListener('submit',e=>{ e.preventDefault(); PIN=$('gatePin').value.trim(); try{ localStorage.setItem('rf_pin',PIN); }catch(_){} $('gate').hidden=true; start(); });
+const newId=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');
+/* Lapisan tipis supaya kode invoice di atas memakai server ini sebagai penyimpanan. */
+function makeDb(st){
+  const docOf=p=>{ const [a,b]=p.split('/');
+    if(a==='settings'&&b==='main') return {get:async()=>({exists:Object.keys(st.settings||{}).length>0, data:()=>st.settings}), set:d=>api('PUT','/api/settings',d)};
+    const k=b.replace('img_',''); return {get:async()=>({exists:!!(st.images||{})[k], data:()=>st.images[k]}), set:d=>api('PUT','/api/images/'+k,d)}; };
+  return { doc:docOf, collection:()=>({
+    doc:id=>{ id=id||newId(); return {id, set:d=>api('PUT','/api/invoices/'+id,d).then(refresh), update:d=>api('PATCH','/api/invoices/'+id,d).then(refresh), delete:()=>api('DELETE','/api/invoices/'+id).then(refresh)}; },
+    orderBy(){ return this; }, limit(){ return this; }, onSnapshot(next){ snapCb=next; emit(st.invoices); return ()=>{ snapCb=null; }; } }) };
+}
+function emit(list){ const s=JSON.stringify(list||[]); if(s===lastInv||!snapCb) return; lastInv=s; snapCb({metadata:{fromCache:false}, docs:(list||[]).map(v=>({id:v.id, data:()=>{ const {id,...r}=v; return r; }}))}); }
+function renderWa(){
+  const s=waState.status, el=$('waStatus');
+  el.className='note'+(s==='terhubung'?' ok':s==='qr'?' warn':'');
+  el.textContent = s==='terhubung' ? 'Terhubung dengan nomor '+(waState.me||'')+'.' : s==='qr' ? 'Belum terhubung. Scan kode QR di bawah dengan WhatsApp di HP.' : 'Sedang menyambung ke WhatsApp…';
+  $('waQr').hidden = !(s==='qr'&&waState.qr); if(waState.qr) $('waQr').src=waState.qr; $('waCara').hidden=s!=='qr'; $('waLogout').hidden=s!=='terhubung';
+  renderKirim();
+}
+let logoutArm=false;
+$('waLogout').onclick=async()=>{ if(!logoutArm){ logoutArm=true; $('waLogout').textContent='Yakin putuskan?'; setTimeout(()=>{logoutArm=false; $('waLogout').textContent='Putuskan WhatsApp';},4000); return; } logoutArm=false; $('waLogout').textContent='Putuskan WhatsApp'; try{ await api('POST','/api/wa/logout'); }catch(e){} refresh(); };
+async function refresh(){ try{ const st=await api('GET','/api/state'); waState=st.wa; renderWa(); emit(st.invoices); return st; }catch(e){ return null; } }
+let started=false;
+async function start(){
+  let st; try{ st=await api('GET','/api/state'); }catch(e){ if(e.status!==401&&e.status!==429) noteHist().textContent='Server tidak bisa dihubungi.'; return; }
+  waState=st.wa; renderWa();
+  if(started){ emit(st.invoices); return; } started=true;
+  db=makeDb(st);
+  sample = st.ocr ? {json:(_,o)=>toB64(o.images[0]).then(b=>api('POST','/api/ocr',{image:b}))} : null;
+  if(!st.ocr) $('ocrStatus').textContent='Baca foto otomatis belum diaktifkan di server. Isi nomor surat jalan dan barang secara manual.';
+  downloads={save:async({filename,data})=>{ const u=URL.createObjectURL(data), a=document.createElement('a'); a.href=u; a.download=filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),5000); }};
+  updateCaps();
+  const m=await db.doc('settings/main').get(); if(m.exists) settings={...settings, ...m.data()};
+  const pick=v=> v && typeof v.data==='string' && v.data.startsWith('data:image/jpeg') ? {data:v.data,w:Number(v.w)||1,h:Number(v.h)||1} : null;
+  imgs={kop:pick((st.images||{}).kop), tonny:pick((st.images||{}).tonny), xue:pick((st.images||{}).xue)}; renderSet();
+  db.collection('invoices').onSnapshot(snap=>{ invoices=snap.docs.map(d=>({id:d.id, ...d.data()})); renderHist(); });
+  setInterval(refresh, 4000);
+}
+cur.no=nextNo(); renderForm(); renderSet();
+if(PIN) start(); else showGate('');
+</script>
+
+</body>
+</html>

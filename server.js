@@ -78,7 +78,14 @@ function nomor(v) { let n = String(v || '').replace(/\D/g, ''); if (n.startsWith
 async function waSend({ to, kind, buffer, filename, caption }) {
   if (wa.status !== 'terhubung' || !sock) throw fail(503, 'WhatsApp belum terhubung. Scan QR di tab Pengaturan.');
   let jid;
-  if (String(to || '').includes('@')) jid = String(to);
+  const tujuan = String(to || '').trim();
+  if (/[a-z]/i.test(tujuan) && !tujuan.includes('@')) {
+    const cari = tujuan.toLowerCase().replace(/\s+/g, ' ');
+    const cocok = Object.entries(db.kontak || {}).filter(([, n]) => String(n).toLowerCase().replace(/\s+/g, ' ') === cari);
+    if (!cocok.length) throw fail(400, 'Kontak "' + tujuan + '" tidak ditemukan. Bot hanya mengenal kontak yang pernah chat dengan Anda. Isi nomornya sekali.');
+    if (cocok.length > 1) throw fail(400, 'Ada ' + cocok.length + ' kontak bernama "' + tujuan + '". Isi nomornya supaya tidak salah kirim.');
+    jid = cocok[0][0];
+  } else if (tujuan.includes('@')) jid = tujuan;
   else {
     const n = nomor(to);
     if (n.length < 9) throw fail(400, 'Kontak atau nomor WhatsApp tujuan belum diisi.');

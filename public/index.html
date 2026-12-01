@@ -129,7 +129,7 @@ td.x button{border:none;color:var(--danger);padding:4px 8px;font-size:18px;line-
         <div class="nmeta">
           <label for="fTgl">Tanggal</label><input id="fTgl" type="date">
           <label for="fCustomer">Tuan / Toko</label><input id="fCustomer" list="dlCustomer" autocomplete="off" placeholder="Nama customer"><datalist id="dlCustomer"></datalist>
-          <label for="fWa">No. WA</label><input id="fWa" inputmode="tel" autocomplete="off" placeholder="Otomatis dari nama kontak WA">
+          <label for="fWa">Kirim ke</label><input id="fWa" list="dlKontak" autocomplete="off" placeholder="Nama kontak WA atau nomor"><datalist id="dlKontak"></datalist>
         </div>
       </div>
       <div class="nno">
@@ -342,7 +342,7 @@ $('btnTambah').onclick=()=>{ cur.items.push({nama:'',qty:'',satuan:'',harga:''})
 const keyNama = s => String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
 let waKontak=[];
 function kontak(){ const m=new Map(); waKontak.forEach(k=>{ if(k.nama) m.set(keyNama(k.nama),{nama:k.nama, wa:k.jid.endsWith('@s.whatsapp.net') ? k.jid.split('@')[0] : k.jid}); }); invoices.slice().sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)).forEach(v=>{ if(v.customer && String(v.wa||'').replace(/\D/g,'').length>=9) m.set(keyNama(v.customer),{nama:v.customer, wa:v.wa}); }); return m; }
-function renderKontak(){ const dl=$('dlCustomer'); dl.textContent=''; kontak().forEach(k=>{ const o=document.createElement('option'); o.value=k.nama; dl.appendChild(o); }); }
+function renderKontak(){ const dk=$('dlKontak'); dk.textContent=''; waKontak.forEach(k=>{ if(k.nama){ const o=document.createElement('option'); o.value=k.nama; dk.appendChild(o); } }); const dl=$('dlCustomer'); dl.textContent=''; kontak().forEach(k=>{ const o=document.createElement('option'); o.value=k.nama; dl.appendChild(o); }); }
 $('fWa').addEventListener('input',()=>{ cur.waAuto=false; });
 $('fCustomer').addEventListener('input',()=>{
   cur.customer=$('fCustomer').value;
@@ -444,7 +444,7 @@ const pdfName = inv => 'Invoice-'+String(inv.no||'').replace(/[^A-Za-z0-9]+/g,'-
 const toB64 = blob => new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(String(r.result).split(',')[1]); r.onerror=rej; r.readAsDataURL(blob); });
 let sending=false, kirimMsg='';
 function renderKirim(){
-  const on=waState.status==='terhubung', nama=cur.customer||'customer', adaNomor=String(cur.wa||'').replace(/\D/g,'').length>=9;
+  const on=waState.status==='terhubung', nama=cur.customer||'customer', adaNomor=String(cur.wa||'').replace(/\D/g,'').length>=9 || waKontak.some(k=>keyNama(k.nama)===keyNama(cur.wa));
   $('fileTujuan').textContent = !on ? 'WhatsApp belum terhubung. Scan QR di tab Pengaturan.' : 'Isi nomor tujuan, pilih file, lalu kirim. File langsung terkirim.';
   $('kfKirim').disabled = !on || sending;
   const saved = cur.id && !dirty; $('kirim').hidden=false;
@@ -452,7 +452,7 @@ function renderKirim(){
   ks.className='note'+(sent?' warn':''); ks.textContent = !saved ? 'Belum disimpan. Tombol Kirim ikut menyimpan invoice ini.' : sent ? 'Invoice ini sudah '+statusText(cur)+'. Jangan kirim lagi kecuali memang diminta.' : 'Status: '+statusText(cur)+'.';
   $('btnKirim').textContent = sending ? 'Mengirim…' : (sent ? (ulang?'Ya, kirim ulang ke ':'Kirim ulang ke ') : 'Kirim ke WhatsApp ')+nama;
   $('btnKirim').disabled = sending || !on || !adaNomor;
-  $('waHint').textContent = kirimMsg || (!on ? 'WhatsApp belum terhubung. Scan QR di tab Pengaturan.' : !adaNomor ? 'Isi No. WA customer di nota.' : 'PDF invoice dikirim langsung ke '+nama+' beserta pesannya.');
+  $('waHint').textContent = kirimMsg || (!on ? 'WhatsApp belum terhubung. Scan QR di tab Pengaturan.' : !adaNomor ? 'Isi Kirim ke (nama kontak WA atau nomor) di nota.' : 'PDF invoice dikirim langsung ke '+nama+' beserta pesannya.');
   $('btnTandai').textContent = sent ? 'Batalkan tanda terkirim' : 'Tandai sudah terkirim';
 }
 async function setStatus(s){

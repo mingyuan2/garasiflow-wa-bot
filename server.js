@@ -23,8 +23,10 @@ if (PIN.length < 6) {
 fs.mkdirSync(DATA, { recursive: true });
 
 /* ---------- penyimpanan ---------- */
-let db = { settings: {}, images: {}, invoices: {}, kiriman: [] };
+let db = { settings: {}, images: {}, invoices: {}, kiriman: [], kontak: {} };
 try { db = { ...db, ...JSON.parse(fs.readFileSync(DBFILE, 'utf8')) }; } catch { /* file belum ada */ }
+let saveTimer = null;
+function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 3000); }
 function save() {
   const tmp = DBFILE + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(db));
@@ -42,6 +44,19 @@ async function connectWa() {
     try { opts.logger = (await import('pino')).default({ level: 'warn' }); } catch { /* logger bawaan */ }
     sock = makeWASocket(opts);
     sock.ev.on('creds.update', saveCreds);
+    // Nama kontak dari WhatsApp di HP (ikut tersinkron saat perangkat ditautkan).
+    const simpanKontak = (jid, nama) => {
+      if (!jid || !nama || !/@(s\.whatsapp\.net|lid)$/.test(jid)) return;
+      db.kontak ||= {};
+      if (db.kontak[jid] !== nama) { db.kontak[jid] = String(nama).slice(0, 80); saveSoon(); }
+    };
+    sock.ev.on('messaging-history.set', ({ chats = [], contacts = [] }) => {
+      contacts.forEach((c) => simpanKontak(c.id, c.name));
+      chats.forEach((c) => simpanKontak(c.id, c.name));
+    });
+    sock.ev.on('contacts.upsert', (list) => list.forEach((c) => simpanKontak(c.id, c.name)));
+    sock.ev.on('contacts.update', (list) => list.forEach((c) => simpanKontak(c.id, c.name)));
+    sock.ev.on('chats.upsert', (list) => list.forEach((c) => simpanKontak(c.id, c.name)));
     sock.ev.on('connection.update', async (u) => {
       if (u.qr) { wa.status = 'qr'; wa.qr = await QRCode.toDataURL(u.qr, { margin: 1, width: 320 }); }
       if (u.connection === 'open') { wa.status = 'terhubung'; wa.qr = null; wa.me = String(sock.user?.id || '').split(/[:@]/)[0]; console.log('WhatsApp terhubung:', wa.me); }
@@ -62,10 +77,16 @@ const fail = (status, message) => Object.assign(new Error(message), { status });
 function nomor(v) { let n = String(v || '').replace(/\D/g, ''); if (n.startsWith('0')) n = '62' + n.slice(1); return n; }
 async function waSend({ to, kind, buffer, filename, caption }) {
   if (wa.status !== 'terhubung' || !sock) throw fail(503, 'WhatsApp belum terhubung. Scan QR di tab Pengaturan.');
-  const n = nomor(to);
-  if (n.length < 9) throw fail(400, 'Nomor WhatsApp tujuan belum diisi dengan benar.');
-  const [r] = await sock.onWhatsApp(n);
-  if (!r?.exists) throw fail(400, 'Nomor ' + n + ' tidak terdaftar di WhatsApp.');
+  let jid;
+  if (String(to || '').includes('@')) jid = String(to);
+  else {
+    const n = nomor(to);
+    if (n.length < 9) throw fail(400, 'Kontak atau nomor WhatsApp tujuan belum diisi.');
+    const [r] = await sock.onWhatsApp(n);
+    if (!r?.exists) throw fail(400, 'Nomor ' + n + ' tidak terdaftar di WhatsApp.');
+    jid = r.jid;
+  }
+  const r = { jid };
   const msg = kind === 'image'
     ? { image: buffer, caption: caption || undefined }
     : { document: buffer, mimetype: 'application/pdf', fileName: filename || 'invoice.pdf', caption: caption || undefined };
@@ -124,7 +145,7 @@ const b64buf = (s) => Buffer.from(String(s || '').replace(/^data:[^,]*,/, ''), '
 const sedang = new Set();
 
 function state() {
-  return { wa, ocr: OCR_ON, settings: db.settings, images: db.images,
+  return { wa, ocr: OCR_ON, kontak: Object.entries(db.kontak || {}).map(([jid, nama]) => ({ jid, nama })), settings: db.settings, images: db.images,
     invoices: Object.entries(db.invoices).map(([id, v]) => ({ id, ...v })).sort((x, y) => (y.createdAt || 0) - (x.createdAt || 0)) };
 }
 

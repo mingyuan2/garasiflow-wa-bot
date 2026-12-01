@@ -128,8 +128,8 @@ td.x button{border:none;color:var(--danger);padding:4px 8px;font-size:18px;line-
         <div class="nbrand"><div class="brand">RAJA FOODTRAY</div><div class="tag">Invoice</div></div>
         <div class="nmeta">
           <label for="fTgl">Tanggal</label><input id="fTgl" type="date">
-          <label for="fCustomer">Tuan / Toko</label><input id="fCustomer" autocomplete="off" placeholder="Nama customer">
-          <label for="fWa">No. WA</label><input id="fWa" inputmode="tel" autocomplete="off" placeholder="08xx">
+          <label for="fCustomer">Tuan / Toko</label><input id="fCustomer" list="dlCustomer" autocomplete="off" placeholder="Nama customer"><datalist id="dlCustomer"></datalist>
+          <label for="fWa">No. WA</label><input id="fWa" inputmode="tel" autocomplete="off" placeholder="Otomatis dari nama kontak WA">
         </div>
       </div>
       <div class="nno">
@@ -332,12 +332,24 @@ function renderRek(){
   });
   $('rekHint').textContent = (imgs.tonny&&imgs.xue) ? '' : 'Stiker rekening asli belum lengkap. Unggah di tab Pengaturan supaya tampil di PDF.';
 }
-[['fCustomer','customer'],['fWa','wa'],['fSj','sj'],['fTglSj','tglSj'],['fNo','no'],['fTgl','tgl']].forEach(([id,k])=>{
+[['fWa','wa'],['fSj','sj'],['fTglSj','tglSj'],['fNo','no'],['fTgl','tgl']].forEach(([id,k])=>{
   $(id).addEventListener('input',()=>{ cur[k]=$(id).value; if(k==='no') noEdited=true; if(k==='sj') checkDup(); touch(); });
 });
 ['rekTonny','rekXue'].forEach(id=>$(id).addEventListener('change',()=>{ cur.rek=$(id).value; touch(); }));
 $('btnTambah').onclick=()=>{ cur.items.push({nama:'',qty:'',satuan:'',harga:''}); renderRows(); touch(); const r=$('rows').lastElementChild; r&&r.querySelector('input').focus(); };
 
+/* Kontak: nomor WA diingat per nama customer dari invoice sebelumnya. */
+const keyNama = s => String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
+let waKontak=[];
+function kontak(){ const m=new Map(); waKontak.forEach(k=>{ if(k.nama) m.set(keyNama(k.nama),{nama:k.nama, wa:k.jid.endsWith('@s.whatsapp.net') ? k.jid.split('@')[0] : k.jid}); }); invoices.slice().sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)).forEach(v=>{ if(v.customer && String(v.wa||'').replace(/\D/g,'').length>=9) m.set(keyNama(v.customer),{nama:v.customer, wa:v.wa}); }); return m; }
+function renderKontak(){ const dl=$('dlCustomer'); dl.textContent=''; kontak().forEach(k=>{ const o=document.createElement('option'); o.value=k.nama; dl.appendChild(o); }); }
+$('fWa').addEventListener('input',()=>{ cur.waAuto=false; });
+$('fCustomer').addEventListener('input',()=>{
+  cur.customer=$('fCustomer').value;
+  const k=kontak().get(keyNama(cur.customer));
+  if(k && (!String(cur.wa||'').trim() || cur.waAuto)){ cur.waAuto=true; cur.wa=k.wa; $('fWa').value=k.wa; }
+  touch();
+});
 function dupOf(){ const k=sjKey(cur.sj); return k ? invoices.find(v=>v.id!==cur.id && sjKey(v.sj)===k) : null; }
 function checkDup(){
   const d=dupOf(), n=$('dupNote');
@@ -584,6 +596,7 @@ function renderHist(){
     tr.appendChild(a); body.appendChild(tr);
   });
   if(!cur.id && !noEdited){ cur.no=nextNo(); $('fNo').value=cur.no; }
+  renderKontak();
   checkDup();
 }
 function noteHist(){ const n=$('histNote'); n.hidden=false; n.className='note'; return n; }
@@ -648,11 +661,11 @@ function renderWa(){
 }
 let logoutArm=false;
 $('waLogout').onclick=async()=>{ if(!logoutArm){ logoutArm=true; $('waLogout').textContent='Yakin putuskan?'; setTimeout(()=>{logoutArm=false; $('waLogout').textContent='Putuskan WhatsApp';},4000); return; } logoutArm=false; $('waLogout').textContent='Putuskan WhatsApp'; try{ await api('POST','/api/wa/logout'); }catch(e){} refresh(); };
-async function refresh(){ try{ const st=await api('GET','/api/state'); waState=st.wa; renderWa(); emit(st.invoices); return st; }catch(e){ return null; } }
+async function refresh(){ try{ const st=await api('GET','/api/state'); waState=st.wa; const nk=JSON.stringify(st.kontak||[]); if(nk!==JSON.stringify(waKontak)){ waKontak=st.kontak||[]; renderKontak(); } renderWa(); emit(st.invoices); return st; }catch(e){ return null; } }
 let started=false;
 async function start(){
   let st; try{ st=await api('GET','/api/state'); }catch(e){ if(e.status!==401&&e.status!==429) noteHist().textContent='Server tidak bisa dihubungi.'; return; }
-  waState=st.wa; renderWa();
+  waState=st.wa; waKontak=st.kontak||[]; renderWa();
   if(started){ emit(st.invoices); return; } started=true;
   db=makeDb(st);
   sample = st.ocr ? {json:(_,o)=>toB64(o.images[0]).then(b=>api('POST','/api/ocr',{image:b}))} : null;
